@@ -37,20 +37,38 @@ const MobileAnalyzer = {
     });
     if (hasResponsiveImgs || totalImgs === 0) score += 15;
 
-    // 3. CSS Media queries — 20 pts (check both inline styles and external refs)
+    // 3. CSS Media queries — 20 pts
+    // Check inline styles, HTML source, AND external stylesheet hints.
+    // Most modern sites use external CSS — we can't read that, so we use
+    // multiple proxy signals to avoid false negatives.
     const styleContent = [...doc.querySelectorAll('style')].map(s => s.textContent).join('');
-    const hasMediaQueries = /@media\s*[\(\(]/i.test(styleContent) || /@media\s*[\(\(]/i.test(fullHtml);
-    // Also check for responsive framework classes (Bootstrap, Tailwind)
-    const hasResponsiveClasses = /\b(col-sm|col-md|col-lg|sm:|md:|lg:|flex-col|grid-cols)\b/.test(fullHtml);
-    const responsiveOk = hasMediaQueries || hasResponsiveClasses;
+    const hasInlineMediaQueries = /@media\b/i.test(styleContent);
+    // Check external stylesheet hrefs for known responsive frameworks
+    const externalSheets = [...doc.querySelectorAll('link[rel="stylesheet"]')]
+      .map(l => (l.getAttribute('href') || '').toLowerCase());
+    const hasFrameworkCSS = externalSheets.some(h =>
+      /bootstrap|tailwind|bulma|foundation|materialize|semantic|uikit|pure|skeleton/i.test(h)
+    );
+    // Responsive framework class patterns in HTML
+    const hasResponsiveClasses = /\b(col-sm|col-md|col-lg|col-xl|sm:|md:|lg:|xl:|flex-col|grid-cols|container-fluid|row\b)/i.test(fullHtml);
+    // A correctly configured viewport is itself a strong signal of responsive intent
+    const viewportIsResponsive = hasViewport && hasWidthDevice;
+    // Check raw HTML for media query patterns (catches inline and embedded)
+    const hasRawMediaQuery = /@media\s*\(/i.test(fullHtml);
+
+    const responsiveOk = hasInlineMediaQueries || hasRawMediaQuery || hasResponsiveClasses || hasFrameworkCSS || viewportIsResponsive;
     checks.push({
       type: responsiveOk ? 'ok' : 'warn',
       label: 'Responsive Design',
-      msg: hasMediaQueries
+      msg: hasInlineMediaQueries || hasRawMediaQuery
         ? 'CSS media queries detected — responsive layout present'
-        : hasResponsiveClasses
-          ? 'Responsive framework classes detected (Bootstrap/Tailwind)'
-          : 'No media queries or responsive classes found — may not be mobile-friendly',
+        : hasFrameworkCSS
+          ? 'Responsive CSS framework detected in stylesheet links'
+          : hasResponsiveClasses
+            ? 'Responsive framework classes detected'
+            : viewportIsResponsive
+              ? 'Viewport configured for responsive design'
+              : 'No responsive design signals detected — may not be mobile-friendly',
     });
     if (responsiveOk) score += 20;
 
@@ -90,15 +108,19 @@ const MobileAnalyzer = {
     if (hasManifest) score += 10;
 
     // 7. No horizontal overflow risk — 10 pts
-    // Check for fixed pixel widths wider than typical mobile (>768px) in inline styles
-    const fixedWideCount = (fullHtml.match(/width\s*:\s*([89]\d{2}|[1-9]\d{3,})px/gi) || []).length;
-    const overflowOk = fixedWideCount <= 3;
+    // Check inline styles on actual elements (not raw HTML which catches CSS rules too)
+    const wideEls = [...doc.querySelectorAll('[style]')].filter(el => {
+      const w = el.style?.width || '';
+      const match = w.match(/^(\d+)px$/);
+      return match && parseInt(match[1], 10) > 800;
+    }).length;
+    const overflowOk = wideEls <= 2;
     checks.push({
       type: overflowOk ? 'ok' : 'warn',
       label: 'Fixed-Width Elements',
       msg: overflowOk
-        ? 'No problematic fixed-width elements detected'
-        : `${fixedWideCount} elements with fixed width > 800px — may cause horizontal scroll on mobile`,
+        ? 'No problematic fixed-width inline styles detected'
+        : `${wideEls} element(s) with inline width > 800px — may cause horizontal scroll on mobile`,
     });
     if (overflowOk) score += 10;
 
