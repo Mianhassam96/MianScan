@@ -8,6 +8,9 @@ const Compare = {
     update('Scanning Site A…', 5);
     this.dataA = await Scanner.scan(urlA, (m,p) => update('Site A — '+m, p*0.46));
     update('Scanning Site B…', 50);
+    // Small pause between scans so proxies aren't hit simultaneously —
+    // reduces rate-limit failures on the second scan
+    await new Promise(r => setTimeout(r, 800));
     this.dataB = await Scanner.scan(urlB, (m,p) => update('Site B — '+m, 50+p*0.46));
     update('Building report…', 100);
     Scanner.currentData = saved;
@@ -25,6 +28,8 @@ const Compare = {
     update('Scanning Site A…', 5);
     this.dataA = await Scanner.scan(urlA, (m, p) => update('Site A — ' + m, p * 0.46));
     update('Scanning Site B…', 50);
+    // Small pause between scans to avoid proxy rate limiting
+    await new Promise(r => setTimeout(r, 800));
     this.dataB = await Scanner.scan(urlB, (m, p) => update('Site B — ' + m, 50 + p * 0.46));
     update('Building report…', 100);
     setTimeout(() => prog.classList.add('hidden'), 800);
