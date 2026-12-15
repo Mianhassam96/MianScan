@@ -164,30 +164,29 @@ const Scanner = {
       }
     };
 
-    // ── Wave 1: race CF Worker + 0xhorizon + cors.lol simultaneously (fastest)
+    // ── Wave 1: race CF Worker + 0xhorizon simultaneously (fastest)
+    // Note: cors.lol and corsproxy.io now require API keys — removed.
+    // allorigins.win currently returns 520 — moved to wave 3 fallback only.
     const wave1 = [];
     if (this._workerReady()) {
       wave1.push(tryProxy('worker',    `${this.WORKER_URL}/?url=${encodeURIComponent(url)}`,           null, 12000));
     }
-    wave1.push(  tryProxy('0xhorizon', `https://cors-anywhere.0xhorizon.workers.dev/${url}`,           null, 12000));
-    wave1.push(  tryProxy('cors.lol',  `https://api.cors.lol/?url=${encodeURIComponent(url)}`,         null, 10000));
-    wave1.push(  tryProxy('corsproxy2',`https://corsproxy.io/?${encodeURIComponent(url)}`,             null, 10000));
+    wave1.push(tryProxy('0xhorizon', `https://cors-anywhere.0xhorizon.workers.dev/${url}`,             null, 12000));
+    wave1.push(tryProxy('htmldriven', `https://cors.bridged.cc/${encodeURIComponent(url)}`,            null, 10000));
 
     try { return await Promise.any(wave1); } catch (_) {}
 
-    // ── Wave 2: race allorigins + codetabs + thingproxy simultaneously
+    // ── Wave 2: allorigins raw + codetabs (may be intermittent)
     try {
       return await Promise.any([
         tryProxy('allorigins', `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, 'contents', 12000),
-        tryProxy('codetabs',   `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`, null,  10000),
-        tryProxy('htmldriven', `https://cors.bridged.cc/${encodeURIComponent(url)}`,                  null,  10000),
+        tryProxy('codetabs',   `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`, null, 10000),
       ]);
     } catch (_) {}
 
     // ── Wave 3: sequential last-resort proxies
     const wave3 = [
       ['allorigins2',  `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,           null, 10000],
-      ['corsproxy3',   `https://corsproxy.io/?url=${encodeURIComponent(url)}`,                    null, 10000],
       ['corsanywhere', `https://cors-anywhere.herokuapp.com/${url}`,                              null, 10000],
     ];
     for (const [label, pUrl, jKey, ms] of wave3) {
