@@ -54,7 +54,7 @@ const Scanner = {
   //   2. Paste cors-worker/worker.js → Deploy
   //   3. Set WORKER_URL below to your deployed URL
 
-  WORKER_URL: 'https://mianscan-proxy.multimian.workers.dev',
+  WORKER_URL: 'https://mianscan-proxy.mianhassam96.workers.dev',
   MONITOR_WORKER_URL: '', // Set to deployed monitor worker URL to enable cloud history
   FETCH_TIMEOUT_MS: 15000,
   GLOBAL_SCAN_TIMEOUT_MS: 22000,  // hard cap across all proxy waves
